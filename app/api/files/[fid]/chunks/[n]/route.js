@@ -26,11 +26,19 @@ export async function PUT(req, { params }) {
   if (buf.length !== expected)
     return NextResponse.json({ error: `Chunk ${n} has wrong size` }, { status: 400 });
 
-  await d.collection("file_chunks").updateOne(
-    { fileId: fid, n },
-    { $set: { data: new Binary(buf) } },
-    { upsert: true }
-  );
+  try {
+    await d.collection("file_chunks").updateOne(
+      { fileId: fid, n },
+      { $set: { data: new Binary(buf) } },
+      { upsert: true }
+    );
+  } catch (e) {
+    const full = /quota|space|storage/i.test(e.message);
+    return NextResponse.json(
+      { error: full ? "Storage full: delete some files and try again" : e.message, full },
+      { status: full ? 507 : 500 }
+    );
+  }
   return NextResponse.json({ ok: true });
 }
 

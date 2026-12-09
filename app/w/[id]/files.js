@@ -1,7 +1,7 @@
 "use client";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, copyText } from "@/lib/client";
-import { CHUNK_SIZE, MAX_FILE_SIZE, MAX_VIEW_SIZE, viewKind, formatSize } from "@/lib/files";
+import { CHUNK_SIZE, MAX_FILE_SIZE, MAX_VIEW_SIZE, DB_QUOTA, viewKind, formatSize } from "@/lib/files";
 
 async function withRetry(fn, tries = 3) {
   for (let i = 1; ; i++) {
@@ -15,18 +15,31 @@ async function uploadFile(wsId, file, onProgress) {
     body: { name: file.name, size: file.size, type: file.type },
   });
   try {
-    for (let n = 0; n < f.chunks; n++) {
-      const part = file.slice(n * CHUNK_SIZE, (n + 1) * CHUNK_SIZE);
-      await withRetry(async () => {
-        const r = await fetch(`/api/files/${f.id}/chunks/${n}`, {
-          method: "PUT",
-          headers: { "Content-Type": "application/octet-stream" },
-          body: part,
-        });
-        if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `Chunk ${n} failed`);
-      });
-      onProgress((n + 1) / f.chunks);
-    }
+    // send 3 chunks at a time; a "storage full" error stops immediately
+    let next = 0, done = 0, fatal = null;
+    const worker = async () => {
+      while (next < f.chunks && !fatal) {
+        const n = next++;
+        const part = file.slice(n * CHUNK_SIZE, (n + 1) * CHUNK_SIZE);
+        await withRetry(async () => {
+          if (fatal) return;
+          const r = await fetch(`/api/files/${f.id}/chunks/${n}`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/octet-stream" },
+            body: part,
+          });
+          if (!r.ok) {
+            const body = await r.json().catch(() => ({}));
+            const err = new Error(body.error || `Chunk ${n} failed`);
+            if (body.full) fatal = err;
+            throw err;
+          }
+        }).catch((e) => { fatal = fatal || e; });
+        if (!fatal) onProgress(++done / f.chunks);
+      }
+    };
+    await Promise.all([worker(), worker(), worker()]);
+    if (fatal) throw fatal;
     await api(`/api/files/${f.id}/complete`, { method: "POST" });
   } catch (e) {
     fetch(`/api/files/${f.id}`, { method: "DELETE" }).catch(() => {});
@@ -135,6 +148,12 @@ export default function Files({ wsId, files, reload }) {
   const [uploads, setUploads] = useState([]); // {key, name, progress, error}
   const [drag, setDrag] = useState(false);
   const [view, setView] = useState(null);
+  const [used, setUsed] = useState(null);
+
+  // refresh the storage meter whenever the file list changes
+  useEffect(() => {
+    api("/api/storage").then((s) => setUsed(s.used)).catch(() => {});
+  }, [files]);
 
   const patch = (key, p) => setUploads((u) => u.map((x) => (x.key === key ? { ...x, ...p } : x)));
 
@@ -179,6 +198,17 @@ export default function Files({ wsId, files, reload }) {
       >
         Drop any files here (zip, tar, anything) · max {formatSize(MAX_FILE_SIZE)} each
       </div>
+
+      {used !== null && (
+        <div style={{ marginBottom: 8 }}>
+          <span className="muted">
+            Storage: {formatSize(used)} of {formatSize(DB_QUOTA)} used · {formatSize(Math.max(0, DB_QUOTA - used))} free
+          </span>
+          <div className="progress">
+            <div style={{ width: `${Math.min(100, (used / DB_QUOTA) * 100)}%`, background: used / DB_QUOTA > 0.85 ? "#ef4444" : undefined }} />
+          </div>
+        </div>
+      )}
 
       {uploads.map((u) => (
         <div key={u.key} className="file-row">
