@@ -1,10 +1,9 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { api, logout, useAutoLogout } from "@/lib/client";
+import { api } from "@/lib/client";
 
 export default function Home() {
-  useAutoLogout();
   const [list, setList] = useState(null);
   const [name, setName] = useState("");
   const [err, setErr] = useState("");
@@ -31,8 +30,7 @@ export default function Home() {
   return (
     <div className="wrap">
       <div className="bar">
-        <h1>Workspaces</h1>
-        <button onClick={logout}>Logout</button>
+        <h1>Storix · Workspaces</h1>
       </div>
       <form className="row" onSubmit={create} style={{ marginBottom: 16, flexWrap: "nowrap" }}>
         <input placeholder="New workspace name" value={name} onChange={(e) => setName(e.target.value)} />

@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState, use } from "react";
 import Link from "next/link";
-import { api, copyText, logout, useAutoLogout } from "@/lib/client";
+import { api, copyText } from "@/lib/client";
 import Files from "./files";
 
 function Command({ c, onChange }) {
@@ -53,7 +53,6 @@ function Command({ c, onChange }) {
 }
 
 export default function Workspace({ params }) {
-  useAutoLogout();
   const { id } = use(params);
   const [ws, setWs] = useState(null);
   const [list, setList] = useState(null);
@@ -124,9 +123,7 @@ export default function Workspace({ params }) {
           </h1>
         </div>
         <div className="row">
-          <button onClick={loadAll}>Refresh</button>
-          <button onClick={logout}>Logout</button>
-        </div>
+          <button onClick={loadAll}>Refresh</button>        </div>
       </div>
 
       <div className="tabs">
