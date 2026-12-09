@@ -3,6 +3,7 @@ import { useEffect, useState, use } from "react";
 import Link from "next/link";
 import { api, copyText } from "@/lib/client";
 import Files from "./files";
+import Secrets from "./secrets";
 
 function Command({ c, onChange }) {
   const [copied, setCopied] = useState(false);
@@ -72,7 +73,9 @@ export default function Workspace({ params }) {
 
   const load = () => api(`/api/workspaces/${id}/commands`).then(setList).catch((e) => setErr(e.message));
   const loadFiles = () => api(`/api/workspaces/${id}/files`).then(setFiles).catch((e) => setErr(e.message));
-  const loadAll = () => { load(); loadFiles(); };
+  const [secrets, setSecrets] = useState(null);
+  const loadSecrets = () => api(`/api/workspaces/${id}/secrets`).then(setSecrets).catch((e) => setErr(e.message));
+  const loadAll = () => { load(); loadFiles(); loadSecrets(); };
   useEffect(() => {
     api(`/api/workspaces/${id}`).then(setWs).catch((e) => setErr(e.message));
     loadAll();
@@ -88,7 +91,9 @@ export default function Workspace({ params }) {
       if (!first) loadAll(); // catch up on anything missed while reconnecting
       first = false;
     };
-    es.onmessage = (e) => (e.data.startsWith("files") ? loadFiles() : load());
+    es.onmessage = (e) =>
+      e.data.startsWith("files") ? loadFiles() :
+      e.data.startsWith("secrets") ? loadSecrets() : load();
     es.onerror = () => setLive(false);
     return () => es.close();
   }, [id]);
@@ -133,6 +138,9 @@ export default function Workspace({ params }) {
         <button className={tab === "files" ? "tab active" : "tab"} onClick={() => pickTab("files")}>
           Files <span className="badge">{files?.length ?? 0}</span>
         </button>
+        <button className={tab === "secrets" ? "tab active" : "tab"} onClick={() => pickTab("secrets")}>
+          Secrets <span className="badge">{secrets?.length ?? 0}</span>
+        </button>
       </div>
       {err && <div className="err">{err}</div>}
 
@@ -140,6 +148,7 @@ export default function Workspace({ params }) {
       <div style={{ display: tab === "files" ? "block" : "none" }}>
         <Files wsId={id} files={files} reload={loadFiles} />
       </div>
+      {tab === "secrets" && <Secrets wsId={id} secrets={secrets} reload={loadSecrets} />}
       {tab === "commands" && (
         <>
           <form className="card post" onSubmit={add}>

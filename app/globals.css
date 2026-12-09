@@ -32,4 +32,5 @@ button:disabled { opacity: 0.5; cursor: default; }
 .badge { display: inline-block; min-width: 20px; padding: 1px 6px; margin-left: 4px; border-radius: 10px; background: #252a35; font-size: 12px; }
 .post { display: flex; flex-direction: column; gap: 8px; }
 .post textarea { min-height: 70px; }
+.secret-value { font-family: ui-monospace, Consolas, monospace; font-size: 13px; color: #c9d1d9; word-break: break-all; }
 .login { max-width: 320px; margin: 15vh auto; padding: 0 16px; display: flex; flex-direction: column; gap: 10px; }

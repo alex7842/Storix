@@ -31,7 +31,7 @@ export async function GET(req, { params }) {
 
       // watch commands and files (not the raw file chunks)
       changeStream = d.watch(
-        [{ $match: { "ns.coll": { $in: ["commands", "files"] } } }],
+        [{ $match: { "ns.coll": { $in: ["commands", "files", "secrets"] } } }],
         { fullDocument: "updateLookup" }
       );
       changeStream.on("change", (ch) => {
