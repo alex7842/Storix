@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { db, oid, clean } from "@/lib/mongo";
+import { db, oid, clean, bump } from "@/lib/mongo";
 
 export const dynamic = "force-dynamic";
 
@@ -20,6 +20,8 @@ export async function POST(req, { params }) {
   if (!name?.trim() || typeof value !== "string" || !value)
     return NextResponse.json({ error: "Name and value required" }, { status: 400 });
   const doc = { workspaceId: id, name: name.trim(), value, createdAt: new Date() };
-  const r = await (await db()).collection("secrets").insertOne(doc);
+  const d = await db();
+  const r = await d.collection("secrets").insertOne(doc);
+  await bump(d, id, "secrets");
   return NextResponse.json(out({ _id: r.insertedId, ...doc }));
 }

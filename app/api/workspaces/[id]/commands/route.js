@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { db, oid, clean } from "@/lib/mongo";
+import { db, oid, clean, bump } from "@/lib/mongo";
 
 export const dynamic = "force-dynamic";
 
@@ -19,13 +19,17 @@ export async function POST(req, { params }) {
   const { title, content } = await req.json().catch(() => ({}));
   if (!content?.trim()) return NextResponse.json({ error: "Content required" }, { status: 400 });
   const doc = { workspaceId: id, title: (title || "").trim(), content, createdAt: new Date() };
-  const r = await (await db()).collection("commands").insertOne(doc);
+  const d = await db();
+  const r = await d.collection("commands").insertOne(doc);
+  await bump(d, id, "commands");
   return NextResponse.json(out({ _id: r.insertedId, ...doc }));
 }
 
 export async function DELETE(_req, { params }) {
   const id = oid((await params).id);
   if (!id) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  const r = await (await db()).collection("commands").deleteMany({ workspaceId: id });
+  const d = await db();
+  const r = await d.collection("commands").deleteMany({ workspaceId: id });
+  await bump(d, id, "commands");
   return NextResponse.json({ ok: true, deleted: r.deletedCount });
 }

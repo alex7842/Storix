@@ -81,21 +81,34 @@ export default function Workspace({ params }) {
     loadAll();
   }, [id]);
 
-  // live updates: reload the list whenever the server reports a change
+  // auto-refresh: every 4s (only while this tab is visible) check the
+  // workspace's change counters and reload just the list that changed
   const [live, setLive] = useState(false);
   useEffect(() => {
-    const es = new EventSource(`/api/workspaces/${id}/stream`);
-    let first = true;
-    es.onopen = () => {
-      setLive(true);
-      if (!first) loadAll(); // catch up on anything missed while reconnecting
-      first = false;
-    };
-    es.onmessage = (e) =>
-      e.data.startsWith("files") ? loadFiles() :
-      e.data.startsWith("secrets") ? loadSecrets() : load();
-    es.onerror = () => setLive(false);
-    return () => es.close();
+    let last = null, timer = null, stopped = false;
+    async function check() {
+      if (stopped || document.hidden) return;
+      try {
+        const r = await fetch(`/api/workspaces/${id}/rev`, { cache: "no-store" });
+        if (r.status === 401) { location.href = "/login"; return; }
+        if (!r.ok) throw new Error();
+        const rev = await r.json();
+        if (last) {
+          if (rev.commands !== last.commands) load();
+          if (rev.files !== last.files) loadFiles();
+          if (rev.secrets !== last.secrets) loadSecrets();
+        }
+        last = rev;
+        setLive(true);
+      } catch { setLive(false); }
+    }
+    const start = () => { clearInterval(timer); timer = setInterval(check, 4000); };
+    // coming back to the tab: check right away, then resume the 4s cycle
+    const onVisible = () => { if (!document.hidden) { check(); start(); } else clearInterval(timer); };
+    check();
+    start();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => { stopped = true; clearInterval(timer); document.removeEventListener("visibilitychange", onVisible); };
   }, [id]);
 
   async function add(e) {
@@ -123,7 +136,7 @@ export default function Workspace({ params }) {
           <h1>
             {ws?.name || "…"}{" "}
             <span className="muted" style={{ color: live ? "#4ade80" : "#888" }}>
-              ● {live ? "Live" : "Connecting…"}
+              ● {live ? "Auto-refresh" : "Offline"}
             </span>
           </h1>
         </div>

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { db, oid } from "@/lib/mongo";
+import { db, oid, bump } from "@/lib/mongo";
 
 export async function POST(_req, { params }) {
   const fid = oid((await params).fid);
@@ -11,5 +11,6 @@ export async function POST(_req, { params }) {
   if (have !== file.chunks)
     return NextResponse.json({ error: `Upload incomplete (${have}/${file.chunks} chunks)` }, { status: 400 });
   await d.collection("files").updateOne({ _id: fid }, { $set: { complete: true } });
+  await bump(d, file.workspaceId, "files");
   return NextResponse.json({ ok: true });
 }
