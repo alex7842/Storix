@@ -81,8 +81,9 @@ export default function Workspace({ params }) {
     loadAll();
   }, [id]);
 
-  // auto-refresh: every 4s (only while this tab is visible) check the
+  // auto-refresh: every 20s (only while this tab is visible) check the
   // workspace's change counters and reload just the list that changed
+  const POLL_MS = 20000;
   const [live, setLive] = useState(false);
   useEffect(() => {
     let last = null, timer = null, stopped = false;
@@ -102,13 +103,19 @@ export default function Workspace({ params }) {
         setLive(true);
       } catch { setLive(false); }
     }
-    const start = () => { clearInterval(timer); timer = setInterval(check, 4000); };
-    // coming back to the tab: check right away, then resume the 4s cycle
+    const start = () => { clearInterval(timer); timer = setInterval(check, POLL_MS); };
+    // coming back to the tab or window: check right away, then restart the cycle
     const onVisible = () => { if (!document.hidden) { check(); start(); } else clearInterval(timer); };
     check();
     start();
+    const onFocus = () => { check(); start(); };
     document.addEventListener("visibilitychange", onVisible);
-    return () => { stopped = true; clearInterval(timer); document.removeEventListener("visibilitychange", onVisible); };
+    window.addEventListener("focus", onFocus);
+    return () => {
+      stopped = true; clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", onFocus);
+    };
   }, [id]);
 
   async function add(e) {
